@@ -1,0 +1,13 @@
+# NeuMa buy-intent prediction — dependencies
+# Install with:  pip install -r requirements.txt
+
+torch
+mne
+numpy
+scipy
+pandas
+scikit-learn
+matplotlib
+seaborn
+tqdm
+h5py

@@ -1,0 +1,13 @@
+.claude/
+venv/
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+.eggs/
+dist/
+build/
+*.so
+*.pyd
+.env
+*.log
