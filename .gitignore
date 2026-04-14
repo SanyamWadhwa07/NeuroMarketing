@@ -11,3 +11,5 @@ build/
 *.pyd
 .env
 *.log
+*.zip
+.ipynb_checkpoints/
