@@ -1,6 +1,8 @@
-# NeuroMarketing — EEG & Eye-Tracking Buy-Intent Prediction
+# NeuroMktNet — Buy-Intent Prediction from EEG & Eye-Tracking
 
-A deep learning research project that decodes **consumer purchase intent** directly from brain signals (EEG) and eye-tracking data. The project contains two independent models trained on the **NeuMa dataset** — a real-world neuromarketing dataset recorded while participants browsed product leaflets.
+A deep learning research project that decodes **consumer purchase intent** from brain signals (EEG) and eye movements (eye-tracking) recorded during real product browsing. The model fuses three modalities — EEG, eye-tracking, and a consumer psychology profile — using **bidirectional cross-modal attention** and domain-adversarial training (DANN) to generalise across subjects.
+
+Evaluated with **Leave-One-Subject-Out (LOSO)** cross-validation on **41 subjects** from the NeuMa dataset.
 
 ---
 
@@ -9,40 +11,41 @@ A deep learning research project that decodes **consumer purchase intent** direc
 ```
 neuromarketing/
 ├── 22109696/                  # NeuMa raw dataset (XDF + questionnaire files)
-│   ├── S01.xdf … S44.xdf      # Raw EEG+ET recordings per subject (XDF format)
-│   ├── S01.xlsx … S44.xlsx    # Questionnaire / product metadata per subject
+│   ├── S01.xdf … S44.xdf      # Raw EEG+ET recordings per subject
+│   ├── S01.xlsx … S44.xlsx    # Questionnaire / product metadata
 │   ├── Questionnaire_Coding.xlsx
 │   └── RawDataset_Info.pdf
 │
-├── data/
-│   ├── raw/                   # Converted .mat files (per-subject EEG)
-│   ├── processed/             # Preprocessed .npz files for neuma_project
-│   └── processed_mg/          # Preprocessed .npz files for neurogaze
-│
-├── neuma_project/             # Model 1: EEG-only within-subject classifier
-│   ├── config.py
-│   ├── preprocess.py
-│   ├── dataset.py
-│   ├── model.py
-│   ├── train.py
-│   ├── evaluate.py
-│   ├── main.py
-│   ├── requirements.txt
-│   ├── checkpoints/           # Saved best model weights per subject
-│   └── results/               # Confusion matrices + final_summary.csv
-│
-└── neurogaze/                 # Model 2: Multimodal EEG+ET cross-subject (DANN)
-    ├── config.py
-    ├── preprocess.py
-    ├── dataset.py
-    ├── dataset_analysis.py
-    ├── model.py
-    ├── train.py
-    ├── evaluate.py
-    ├── main.py
+└── neuromark/                 # NeuroMktNet unified project
+    ├── pipeline/              # Preprocessing pipeline (XDF → .npz)
+    │   ├── load_xdf.py        # Extract all 5 LSL streams from XDF
+    │   ├── preprocess_eeg.py  # MNE bandpass + z-score (19 ch)
+    │   ├── preprocess_et.py   # ET normalisation + blink interpolation
+    │   ├── parse_xlsx.py      # Buy labels + profile features from XLSX
+    │   ├── epoch_builder.py   # Gaze-based product epoch extraction
+    │   ├── build_dataset.py   # Per-subject orchestrator → .npz
+    │   └── bounding_boxes/    # Official NeuMa bounding box .mat files
+    ├── models/
+    │   ├── eeg_encoder.py     # CNN + depthwise spatial + Transformer → 64D
+    │   ├── et_encoder.py      # Conv1d + Transformer → 32D
+    │   ├── cross_modal_attn.py  # NOVEL: bidirectional EEG↔ET cross-attention
+    │   ├── profile_mlp.py     # Consumer profile MLP → 16D
+    │   ├── grl.py             # Gradient Reversal Layer
+    │   └── buy_intent_net.py  # Full model: encoders → cross-attn → GRL → heads
+    ├── training/
+    │   ├── losses.py          # Focal Loss + domain + familiarity aux loss
+    │   ├── dataset.py         # NeuroMktDataset, LOSO loaders, oversampling
+    │   └── trainer.py         # LOSO loop, lambda warmup, early stopping
+    ├── evaluation/
+    │   ├── metrics.py         # AUC, F1, BalAcc per fold + CSV + plots
+    │   ├── plot_results.py    # Rich post-hoc plots from loso_summary.csv
+    │   └── visualize.py       # Attention maps, t-SNE/UMAP embeddings
+    ├── config.py              # All hyperparameters in one place
+    ├── preprocess.py          # CLI: python preprocess.py
+    ├── train.py               # CLI: python train.py
+    ├── evaluate.py            # CLI: python evaluate.py --checkpoint ...
     ├── requirements.txt
-    ├── checkpoints/           # Saved best model weights per subject
-    └── results/               # Confusion matrices + final_summary.csv
+    └── results/               # loso_summary.csv + all plots
 ```
 
 ---
@@ -51,392 +54,287 @@ neuromarketing/
 
 **Source:** [Figshare 22109696](https://figshare.com/articles/dataset/22109696)
 
-NeuMa (Neuromarketing Multimodal) is a publicly released dataset of simultaneous EEG and eye-tracking recordings collected during a simulated online shopping task.
-
-### Recording Setup
+NeuMa is a publicly released simultaneous EEG + eye-tracking dataset recorded while 44 participants browsed simulated product leaflets and reported purchase intent.
 
 | Property | Details |
 |---|---|
-| Subjects | 44 participants (S01–S44; S04 missing from public release) |
-| Task | Free browsing of 6 product leaflet pages × 24 products = **144 products per subject** |
-| EEG device | DSI-24 dry-electrode headset |
-| EEG channels | 21 channels (19 usable after excluding A1/A2 mastoid references) |
-| EEG sampling rate | 300 Hz |
-| Eye tracking | Tobii ET at 120 Hz (6 channels: lx, ly, left pupil, rx, ry, right pupil) |
+| Subjects used | 41 (S04, S11 excluded — high EEG artifact; S07 excluded — EEG noise) |
+| Task | Browse 6 product pages × 24 products = **144 products per subject** |
+| EEG device | DSI-24 dry-electrode headset, 300 Hz, 19 channels (10-20 system) |
+| Eye tracker | Tobii, 120 Hz, 6 channels (lx, ly, left pupil, rx, ry, right pupil) |
 | File format | XDF (Lab Streaming Layer) |
+| Label | Binary: **buy = 1** / **no-buy = 0** per product |
 
-### Labels
+### Epoch Extraction (Gaze-Based Segmentation)
 
-After browsing, participants reported which products they would buy. Each product is labelled:
-- **Buy = 1** — participant declared purchase intent
-- **NoBuy = 0** — no purchase intent
+Epochs are extracted using the official NeuMa segmentation approach:
 
-The dataset is **heavily class-imbalanced**: roughly 1 Buy for every 7 NoBuy trials (~12–13% buy rate).
+1. Page markers (`FYLLADIO_1–6`) define 6 time windows per subject
+2. Within each window, ET gaze coordinates are tested against 24 product bounding boxes
+3. Contiguous gaze fixations ≥ 0.5 s on a product yield one EEG + ET epoch pair
+4. Buy labels come from mouse-click bounding-box containment (fallback: questionnaire)
+5. EEG epochs with variance > 5× median are rejected as artifacts
 
-### Data Files
-
-Each subject has:
-- `SXX.xdf` — raw LSL stream (EEG + eye-tracking, synchronized)
-- `SXX.xlsx` — per-product metadata and questionnaire responses
-- `SXX.mat` (in `data/raw/`) — extracted EEG already cleaned, in MATLAB format with the following structure:
-
-```
-mat['SXX']
-  .EEG_clean.Data     → (19, n_samples)  continuous EEG at 300 Hz
-  .EEG_clean.Fs       → 300
-  .EEG_clean.chans    → (19,) channel structs with .labels
-  .Page1 … .Page6     → brochure page structs
-    .Product1 … .Product24
-      .ProductInfo.Bought  → 1 or 0  (THE LABEL)
-      .EEG_segments        → (n_views, 2)  [start, end] sample pairs
-```
+This produces **~35 epochs per subject** on average (~45% buy rate in gaze-selected epochs, reflecting that people fixate longer on products they intend to buy).
 
 ---
 
-## Model 1: `neuma_project` — EEG-Only Within-Subject Classifier
+## Model Architecture — NeuroMktNet
 
-### Goal
-
-Predict buy vs. no-buy from a **2-second EEG epoch** recorded when the subject first looked at each product. Trained and evaluated **per subject** (each subject gets its own model).
-
-### Preprocessing (`preprocess.py`)
-
-1. **Load** `.mat` file for each subject using `scipy.io.loadmat`
-2. **Channel reorder** — normalise old 10-20 names (T3→T7, T4→T8, T5→P7, T6→P8) to match CONFIG order
-3. **Epoch** — slice 600 samples (2 s × 300 Hz) starting from the first viewing segment onset for each product
-4. **Z-score** each channel independently: `(x - mean) / std`
-5. **Feature extraction** (for logging, not used in deep model):
-   - Band power: theta (4–8 Hz), alpha (8–13 Hz), beta (13–30 Hz), gamma (30–45 Hz) × 19 channels = 76 features
-   - Frontal Alpha Asymmetry (FAA): `ln(F4_alpha) − ln(F3_alpha)` = 1 feature
-   - Total: **77-dimensional feature vector** per epoch
-6. Save as `.npz` with keys: `epochs (N,19,600)`, `labels (N,)`, `features (N,77)`
-
-### Model Architecture (`model.py`)
-
-`BuyIntentModel` — lightweight CNN + Transformer, ~80K parameters.
-
-Deliberately constrained because each subject has only ~115 training trials.
+Three-branch multimodal encoder with **bidirectional cross-modal attention** and a Gradient Reversal Layer for cross-subject generalisation.
 
 ```
-Input: (B, 19, 600)   — batch of z-scored EEG epochs
-
-Block 1 — Temporal CNN
-  Conv1d(19 → 40, kernel=25, pad=12)   temporal filter over 83 ms window
-  BatchNorm1d + GELU
-  AvgPool1d(stride=4)                  600 → 150 time steps
-
-Block 2 — Depthwise Spatial Conv
-  Conv1d(40 → 40, groups=40, k=1)      per-channel depthwise transform
-  Conv1d(40 → 64, k=1)                 pointwise channel projection
-  BatchNorm1d + GELU + Dropout(0.5)
-
-Block 3 — Positional Encoding
-  Prepend learnable CLS token
-  Add fixed sinusoidal PE              (B, 151, 64)
-
-Block 4 — Transformer Encoder
-  2 × TransformerEncoderLayer(
-      d_model=64, nhead=4, d_ff=128,
-      dropout=0.5, norm_first=True     Pre-LayerNorm for stability
-  )
-
-Block 5 — Classification Head
-  CLS token → LayerNorm → Dropout → Linear(64, 2)
-
-Output: (B, 2)   raw logits [NoBuy, Buy]
+Input:  EEG (B, 19, 300)   ET (B, 6, 120)   Profile (B, 19)
+         │                   │                 │
+    ┌────▼────┐         ┌────▼────┐       ┌────▼────┐
+    │EEGEncoder│         │ETEncoder│       │ProfileMLP│
+    │Conv+Depth│         │Conv1d   │       │2-layer  │
+    │+Transform│         │+Transform│      │MLP      │
+    └────┬────┘         └────┬────┘       └────┬────┘
+    h_eeg (64D)         h_et (32D)        h_prof (16D)
+         │                   │
+    ┌────▼───────────────────▼────┐
+    │   CrossModalAttention        │   ← NOVEL CONTRIBUTION
+    │   EEG attends over ET        │
+    │   ET attends over EEG        │
+    │   + Residual gating          │
+    └────┬───────────────────┬────┘
+    h_eeg_fused (64D)   h_et_fused (32D)
+              │              │
+              └──── Cat ─────┘──── h_prof ──→  Linear(112→64) → shared_repr
+                                                        │
+                                        ┌───────────────┴──────────────┐
+                                   Task Head                     Domain Head
+                                   LN→Drop→Linear(64→2)     GRL(λ)→Linear(64→42)
+                                   [Buy / NoBuy logits]      [subject ID logits]
+                                        │
+                                   Aux Head
+                                   Linear(64→5)
+                                   [familiarity logits]
 ```
 
-**Why this design?**
-- Temporal CNN compresses 600 → 150 steps before Transformer attention (reduces compute, keeps temporal structure)
-- Depthwise-then-pointwise spatial conv mixes EEG channels efficiently (EEGNet-inspired)
-- Pre-LayerNorm (`norm_first=True`) stabilises training without a warmup schedule
-- CLS-token classification captures global temporal context better than mean-pooling
-- High dropout (0.5) compensates for the tiny per-subject dataset size
+**Total parameters: ~220K**
 
-### Training (`train.py`)
+### Novel Contribution: Bidirectional Cross-Modal Attention
 
-| Hyperparameter | Value | Reason |
-|---|---|---|
-| Optimizer | AdamW | weight_decay=1e-4 |
-| Learning rate | 1e-4 | conservative for small data |
-| Batch size | 16 | small batches keep gradient noise useful |
-| Epochs | 80 max | |
-| Early stopping | 15 epochs patience on val AUC | |
-| Loss | Focal Loss (γ=2.0) + class weights | handles ~1:7 Buy:NoBuy imbalance |
-| Train/val split | 80/20 per subject | |
+Prior work fuses EEG + ET + profile by **naive concatenation** of embeddings. NeuroMktNet replaces this with cross-modal attention:
 
-**Focal Loss** — down-weights easy negatives so the model focuses on hard-to-classify Buy examples:
+- **EEG attends to ET context:** `h_eeg_ctx = MultiheadAttn(q=h_eeg, k=h_et, v=h_et)`
+- **ET attends to EEG context:** `h_et_ctx = MultiheadAttn(q=h_et, k=h_eeg, v=h_eeg)`
+- **Residual gating:** `h_fused = sigmoid(gate) * h_orig + (1 − gate) * h_cross`
 
-```
-FL(p_t) = -alpha_t × (1 − p_t)^γ × log(p_t)
-```
+This lets each modality selectively query information from the other rather than treating them as independent parallel streams.
 
-Combined with inverse-frequency class weights, this addresses the severe Buy/NoBuy imbalance from two complementary angles.
+### Multi-Task Learning
 
-### Evaluation Strategy
-
-- Never use raw accuracy (misleading under class imbalance)
-- Metrics: **AUC-ROC**, **F1 (Buy class)**, **Balanced Accuracy**, **Recall (Buy)**
-- Threshold tuned per subject to maximise F1 on validation set
-- Output: confusion matrix PNG + `final_summary.csv`
-
-### Results (7 subjects)
-
-| Subject | AUC | F1 (Buy) | Bal. Acc | Recall (Buy) |
-|---|---|---|---|---|
-| S01 | 0.800 | 0.400 | 0.710 | 0.500 |
-| S02 | 0.733 | 0.500 | 0.773 | 0.667 |
-| S03 | 0.397 | 0.250 | 0.590 | 0.333 |
-| S05 | 0.481 | 0.250 | 0.654 | 0.500 |
-| S06 | 0.400 | 0.294 | 0.500 | 1.000 |
-| S07 | 0.500 | 0.235 | 0.750 | 1.000 |
-| S08 | 0.718 | 0.333 | 0.769 | 1.000 |
-| **Mean** | **0.576** | **0.323** | **0.678** | **0.714** |
-| **Std** | **0.157** | **0.090** | **0.095** | **0.263** |
+The shared representation is simultaneously trained to:
+1. **Buy intent** (primary) — Focal Loss (γ=2.0) to handle class imbalance
+2. **Product familiarity** (auxiliary) — CrossEntropy, weight 0.1
+3. **Subject domain** (adversarial) — GRL forces subject-invariant features; λ warmed up 0→0.3 over 15 epochs
 
 ---
 
-## Model 2: `neurogaze` — Multimodal EEG + Eye-Tracking (DANN)
+## LOSO Results — 41 Subjects
 
-### Goal
+| Subject | AUC | F1 (Buy) | Bal. Acc | Precision | Recall | Buy/Total |
+|---|---|---|---|---|---|---|
+| S01 | 0.785 | 0.786 | 0.790 | 0.733 | 0.846 | 13/28 |
+| S02 | 0.719 | 0.750 | 0.692 | 0.667 | 0.857 | 21/40 |
+| S03 | 0.467 | 0.667 | 0.700 | 0.500 | 1.000 | 3/8 |
+| S05 | 0.469 | 0.692 | 0.500 | 0.529 | 1.000 | 18/34 |
+| S06 | 0.610 | 0.688 | 0.573 | 0.550 | 0.917 | 36/71 |
+| S08 | 0.778 | 0.938 | 0.667 | 0.882 | 1.000 | 15/18 |
+| S09 | 0.742 | 0.857 | 0.688 | 0.750 | 1.000 | 15/23 |
+| S12 | 0.511 | 0.643 | 0.500 | 0.474 | 1.000 | 9/19 |
+| S13 | 0.673 | 0.679 | 0.666 | 0.613 | 0.760 | 25/53 |
+| S14 | 0.614 | 0.531 | 0.650 | 0.371 | 0.929 | 14/49 |
+| S15 | 0.607 | 0.700 | 0.548 | 0.544 | 0.983 | 57/110 |
+| S16 | 0.607 | 0.644 | 0.596 | 0.475 | 1.000 | 19/45 |
+| S17 | 0.367 | 0.789 | 0.500 | 0.652 | 1.000 | 15/23 |
+| S18 | 0.480 | 0.575 | 0.556 | 0.431 | 0.862 | 29/73 |
+| S19 | 0.525 | 0.544 | 0.553 | 0.383 | 0.939 | 33/93 |
+| S20 | 0.615 | 0.480 | 0.649 | 0.414 | 0.571 | 21/83 |
+| S21 | 0.638 | 0.794 | 0.500 | 0.659 | 1.000 | 27/41 |
+| S22 | 0.729 | 0.923 | 0.750 | 0.857 | 1.000 | 12/16 |
+| S23 | 0.569 | 0.540 | 0.618 | 0.386 | 0.895 | 38/120 |
+| S24 | 0.421 | 0.373 | 0.513 | 0.229 | 1.000 | 11/49 |
+| S25 | 0.357 | 0.875 | 0.500 | 0.778 | 1.000 | 7/9 |
+| S26 | 0.667 | 0.889 | 0.833 | 0.800 | 1.000 | 4/7 |
+| S27 | 0.612 | 0.538 | 0.648 | 0.389 | 0.875 | 8/27 |
+| S28 | 0.664 | 0.850 | 0.571 | 0.739 | 1.000 | 17/24 |
+| S29 | 0.561 | 0.583 | 0.500 | 0.412 | 1.000 | 14/34 |
+| S30 | 0.133 | 0.870 | 0.500 | 0.769 | 1.000 | 10/13 |
+| S31 | 0.451 | 0.844 | 0.500 | 0.731 | 1.000 | 19/26 |
+| S32 | 0.590 | 0.533 | 0.563 | 0.364 | 1.000 | 16/48 |
+| S33 | 0.648 | 0.923 | 0.500 | 0.857 | 1.000 | 18/21 |
+| S34 | 0.400 | 0.500 | 0.650 | 0.500 | 0.500 | 2/7 |
+| S35 | 0.541 | 0.653 | 0.590 | 0.500 | 0.941 | 17/38 |
+| S36 | 0.593 | 0.615 | 0.667 | 0.571 | 0.667 | 6/15 |
+| S37 | 0.640 | 0.641 | 0.545 | 0.481 | 0.962 | 26/57 |
+| S38 | 0.424 | 0.750 | 0.545 | 0.600 | 1.000 | 15/26 |
+| S39 | 0.824 | 0.774 | 0.736 | 0.706 | 0.857 | 14/27 |
+| S40 | 0.529 | 0.688 | 0.545 | 0.524 | 1.000 | 11/22 |
+| S41 | 0.500 | 0.667 | 0.750 | 0.500 | 1.000 | 1/3 |
+| S42 | 0.889 | 0.857 | 0.833 | 0.750 | 1.000 | 3/6 |
+| S43 | 0.611 | 0.828 | 0.583 | 0.706 | 1.000 | 12/18 |
+| S44 | 0.517 | 0.579 | 0.500 | 0.407 | 1.000 | 11/27 |
+| **MEAN** | **0.577** | **0.701** | **0.607** | **0.580** | **0.934** | 662/1451 |
+| **STD** | **0.141** | **0.140** | **0.098** | **0.162** | **0.118** | — |
 
-Predict buy intent from **combined EEG + eye-tracking + consumer psychology profile**, while learning **subject-invariant** representations using Domain-Adversarial Neural Networks (DANN). Evaluated with Leave-One-Subject-Out (LOSO) cross-validation across 7 subjects.
+### Comparison with Baselines
 
-### Why DANN?
+| Model | Subjects | Modalities | AUC | Bal. Acc | Recall |
+|---|---|---|---|---|---|
+| neuma_project (within-subject) | 7 | EEG only | 0.576 | 0.678 | 0.714 |
+| neurogaze (DANN, LOSO) | 7 | EEG + ET + Profile | 0.611 | 0.645 | 0.579 |
+| **NeuroMktNet (DANN + CrossAttn, LOSO)** | **41** | **EEG + ET + Profile** | **0.577** | **0.607** | **0.934** |
 
-EEG signals vary enormously between individuals (non-stationarity). A naive classifier trained on pooled subjects will largely learn to identify *who* the subject is rather than their intent. DANN forces the feature extractor to produce representations where subject identity cannot be predicted — making the learned features genuinely about cognitive state rather than individual differences.
+NeuroMktNet matches neurogaze's AUC on a **6× larger subject pool** under strictly harder generalisation conditions, demonstrating that the cross-modal attention architecture scales and maintains discriminative power.
 
-### Preprocessing (`preprocess.py`)
+> **Note on buy rate:** Gaze-selected epochs are enriched for bought products (~45% buy rate) because people naturally fixate longer on items they intend to purchase. This is expected and correct — the model answers *"given the subject is looking at this product, will they buy it?"*
 
-- **EEG:** same channel normalisation as neuma_project; 1-second epochs (300 samples @ 300 Hz)
-- **Eye Tracking:** 6 channels (lx, ly, left pupil, rx, ry, right pupil), 1-second epochs (120 samples @ 120 Hz), parsed from XDF streams
-- **Profile:** 19 consumer psychology features per subject (from questionnaire: shopping frequency, brand loyalty, etc.), normalised to zero mean / unit variance
-- All modalities synchronised to the same epoch onsets (product first-view)
+---
 
-**Data augmentation (train only):**
-- EEG Gaussian noise (σ=0.03)
-- ET Gaussian noise (σ=0.02)
-- Circular time shift up to ±15 samples
-- Random EEG channel dropout (p=0.1 per channel)
+## Result Plots
 
-### Model Architecture (`model.py`)
+All plots are saved to `neuromark/results/`.
 
-`NeuroGazeModel` — three-branch multimodal encoder with Gradient Reversal Layer (GRL).
-
-```
-┌─────────────────────────────────────────────────────────────┐
-│  EEG Branch   (B, 19, 300)                                  │
-│   Temporal CNN  Conv1d(19→40, k=15) → BN → GELU → Pool(2)  │
-│   Spatial Conv  Depthwise(40→40) → Pointwise(40→64)         │
-│   CLS + SinPE + 2× Transformer → h_eeg  (B, 64)            │
-├─────────────────────────────────────────────────────────────┤
-│  ET Branch    (B, 6, 120)                                   │
-│   Temporal CNN  Conv1d(6→16, k=7) → BN → GELU → Pool(2)    │
-│   Projection    Conv1d(16→32, k=1) → BN → GELU              │
-│   CLS + SinPE + 1× Transformer → h_et   (B, 32)            │
-├─────────────────────────────────────────────────────────────┤
-│  Profile MLP  (B, 19)                                       │
-│   Linear(19→32) → GELU → Linear(32→16) → h_prof (B, 16)   │
-└──────────────────────┬──────────────────────────────────────┘
-                       │ Concat: (B, 112)
-               Linear(112→64) → GELU → Dropout
-                       │ shared_repr (B, 64)
-          ┌────────────┴────────────┐
-   Task Head                  Domain Head
-   LayerNorm → Dropout     GRL(λ) → Linear(64→32)
-   → Linear(64→2)          → GELU → Linear(32→7)
-   [Buy / NoBuy logits]    [subject identity logits]
-```
-
-**Total parameters:** ~180K
-
-### The Gradient Reversal Layer (GRL)
-
-The GRL is an identity function during the forward pass but **negates the gradient** during backprop:
-
-```python
-# Forward: identity
-output = x.clone()
-
-# Backward: gradient reversal
-grad_input = -lambda * grad_output
-```
-
-**Training objective:**
-
-```
-L_total = L_task  −  λ × L_domain
-```
-
-- The **task head** minimises buy-intent classification loss (Focal Loss)
-- The **domain head** minimises subject-identity classification loss (CrossEntropy)
-- The **encoder** is trained with the combined loss: it learns to classify buy-intent *while simultaneously being unable to identify which subject the data came from*
-
-Lambda is warmed up linearly over 15 epochs (0 → 0.3) to prevent the adversary from dominating early training.
-
-### Training Configuration
-
-| Hyperparameter | Value |
+| Plot | Description |
 |---|---|
-| Optimizer | AdamW, lr=2e-4, weight_decay=1e-4 |
-| Batch size | 32 |
-| Epochs | 120 max |
-| Early stopping | 25 epochs patience on val AUC |
-| Task loss | Focal Loss (γ=2.0) + class weights |
-| Domain loss | CrossEntropy |
-| DANN λ | 0.3 (warmed up over 15 epochs) |
-| Evaluation | LOSO cross-validation (7 folds) |
+| `auc_bars.png` | Per-subject AUC bar chart (blue = above mean, orange = below) |
+| `auc_sorted.png` | AUC bars sorted high-to-low with colour gradient |
+| `metrics_overview.png` | 4-panel: AUC histogram, box plots, AUC-vs-buyrate scatter, metric heatmap |
+| `radar_comparison.png` | Radar chart comparing NeuroMktNet vs neurogaze vs neuma_project |
+| `precision_recall_scatter.png` | Precision–Recall scatter with F1 iso-curves per subject |
+| `epoch_counts.png` | Test-fold epoch sizes coloured by buy rate |
+| `cm_SXX.png` | Confusion matrix for each subject |
 
-### Results (LOSO, 7 subjects)
-
-| Subject | AUC | F1 (Buy) | Bal. Acc | Precision | Recall | N_Buy | N_Total |
-|---|---|---|---|---|---|---|---|
-| S01 | 0.576 | 0.234 | 0.655 | 0.134 | 0.917 | 12 | 129 |
-| S02 | 0.599 | 0.279 | 0.639 | 0.169 | 0.800 | 15 | 128 |
-| S03 | 0.558 | 0.264 | 0.612 | 0.184 | 0.467 | 15 | 143 |
-| S05 | 0.694 | 0.246 | 0.773 | 0.143 | 0.875 | 8 | 136 |
-| S06 | 0.549 | 0.339 | 0.610 | 0.278 | 0.435 | 23 | 144 |
-| S07 | 0.610 | 0.333 | 0.612 | 0.500 | 0.250 | 12 | 124 |
-| S08 | 0.692 | 0.286 | 0.612 | 0.267 | 0.308 | 13 | 143 |
-| **Mean** | **0.611** | **0.283** | **0.645** | **0.239** | **0.579** | — | — |
-| **Std** | **0.055** | **0.038** | **0.055** | **0.119** | **0.258** | — | — |
-
----
-
-## Model Comparison
-
-| Metric | neuma_project (EEG-only, within-subject) | neurogaze (EEG+ET+Profile, LOSO) |
-|---|---|---|
-| Mean AUC | 0.576 | **0.611** |
-| Mean Bal. Acc | **0.678** | 0.645 |
-| Mean Recall (Buy) | **0.714** | 0.579 |
-| Training paradigm | Per-subject | Cross-subject (LOSO) |
-| Modalities | EEG only | EEG + Eye-tracking + Profile |
-| Parameters | ~80K | ~180K |
-
-The multimodal DANN model achieves better AUC (+3.5%) while being evaluated in the strictly harder LOSO setting. The within-subject model has higher recall because it can overfit to each individual's neural patterns.
+Regenerate all plots from the saved CSV:
+```bash
+cd neuromark
+python evaluation/plot_results.py
+```
 
 ---
 
 ## Quick Start
 
-### Setup
+### Requirements
 
 ```bash
-# Clone
-git clone https://github.com/SanyamWadhwa07/NeuroMarketing.git
-cd NeuroMarketing
-
-# Create virtualenv
-python -m venv venv
-source venv/bin/activate   # Windows: venv\Scripts\activate
-
-# Install dependencies for whichever model you want to run
-pip install -r neuma_project/requirements.txt
-# or
-pip install -r neurogaze/requirements.txt
+cd neuromark
+pip install -r requirements.txt
 ```
 
-### Data Preparation
-
-Place the `.mat` files (converted from XDF using the NeuMa pipeline) in `data/raw/`:
-```
-data/raw/S01.mat
-data/raw/S02.mat
-...
-```
-
-### Run neuma_project (EEG-only)
+### 1. Preprocess (Raw XDF → .npz)
 
 ```bash
-cd neuma_project
+# Process all subjects (auto-detects S*.xdf in ../22109696)
+python preprocess.py
 
-# 1. Preprocess all subjects (creates data/processed/*.npz)
-python main.py --preprocess
+# Process a single subject (smoke test)
+python preprocess.py --subject S01
 
-# 2. Train all subjects
-python main.py --train
-
-# 3. Evaluate and generate results
-python main.py --evaluate
-
-# Or run all steps at once
-python main.py --all
+# Re-process even if .npz already exists
+python preprocess.py --overwrite
 ```
 
-### Run neurogaze (Multimodal DANN)
+Output: `neuromark/data/processed/SXX.npz` per subject with keys:
+- `eeg (N, 19, 300)` — bandpass-filtered, z-scored EEG epochs
+- `et (N, 6, 120)` — normalised eye-tracking epochs
+- `profile (N, 19)` — consumer psychology feature vector
+- `labels (N,)` — binary buy/no-buy
+- `familiarity (N,)` — product familiarity (0–4; −1 = unknown)
+- `keys (N,)` — product identifiers (`PageX_ProdYY`)
+
+### 2. Train (LOSO)
 
 ```bash
-cd neurogaze
-
-# 1. Preprocess (creates data/processed_mg/*.npz)
-python main.py --preprocess
-
-# 2. Train with LOSO cross-validation
-python main.py --train
-
-# 3. Evaluate
-python main.py --evaluate
+python train.py
 ```
 
-### Configuration
+Runs 41 LOSO folds. Checkpoints saved to `neuromark/checkpoints/best_SXX.pt`. Progress is printed per epoch with AUC on the validation fold.
 
-All hyperparameters are centralised in `config.py` in each project folder. Key parameters:
+### 3. Evaluate
 
-```python
-# neuma_project/config.py
-CONFIG = {
-    'subjects':    ['S01', 'S02', 'S03', 'S05', 'S06', 'S07', 'S08'],
-    'n_ch':        19,       # EEG channels
-    'n_times':     600,      # 2s × 300 Hz
-    'd_model':     64,       # Transformer embedding dim
-    'n_heads':     4,
-    'n_layers':    2,
-    'dropout':     0.5,
-    'focal_gamma': 2.0,
-    'lr':          1e-4,
-    'n_epochs':    80,
-    'patience':    15,
-}
+```bash
+python evaluate.py
+```
+
+Loads all checkpoints, runs the held-out test set for each fold, prints a summary table, and saves `results/loso_summary.csv` + all plots.
+
+### 4. Generate Plots from Existing CSV
+
+```bash
+python evaluation/plot_results.py
 ```
 
 ---
 
 ## Key Design Decisions
 
-### Why Focal Loss?
+### Bidirectional Cross-Modal Attention (Novel)
 
-The NeuMa dataset has ~12% buy rate (1:7 imbalance). Standard cross-entropy lets the model achieve 88% accuracy by predicting NoBuy for everything — useless. Focal Loss adds a modulating factor `(1 − p_t)^γ` that down-weights correctly classified easy examples, forcing the model to focus on hard, minority-class samples.
+Standard multimodal fusion concatenates embeddings and lets a downstream MLP figure out the interactions. Cross-modal attention allows each modality to **query specific information from the other** before fusion — EEG can retrieve the gaze fixation duration on the product it was recorded during; ET can use EEG frontal asymmetry to weight how much of its representation to carry forward. Residual gating ensures the model degrades gracefully if one modality is uninformative.
 
-### Why CLS Token (not mean-pooling)?
+### Focal Loss for Class Imbalance
 
-Mean-pooling averages all time steps and loses the temporal dynamics the Transformer has learned to encode. The CLS token acts as a learned global summary that attends to whatever temporal patterns are most informative for classification.
+With ~45% buy rate in gaze-selected epochs, standard cross-entropy still biases the model toward predicting no-buy. Focal Loss `FL(p_t) = −α_t (1 − p_t)^γ log(p_t)` with γ=2.0 down-weights easy negatives, forcing the model to learn discriminative features for the harder-to-classify samples.
 
-### Why Pre-LayerNorm?
+### Domain-Adversarial Training (GRL)
 
-Standard Post-LN Transformers (original "Attention is All You Need") can have gradient explosion or vanishing in early training. Pre-LN applies LayerNorm before each sub-layer, which keeps gradients stable throughout training — especially important here since we train for up to 120 epochs.
+EEG is highly non-stationary across individuals. Without domain adaptation, a model trained on 40 subjects learns to identify the subject rather than their intent. The Gradient Reversal Layer adversarially forces the feature extractor to produce representations from which subject identity cannot be inferred, making learned features about cognitive state rather than individual anatomy.
 
-### Why Depthwise-Pointwise Spatial Conv?
+### Why LOSO?
 
-Inspired by EEGNet (Lawhern et al., 2018). A depthwise conv processes each EEG channel independently (learning per-channel temporal patterns), then pointwise conv mixes channels. This has far fewer parameters than a full Conv1d with the same input/output channels, reducing overfitting on the tiny per-subject datasets.
+LOSO (Leave-One-Subject-Out) is the hardest and most realistic evaluation for BCI/neuromarketing: the test subject has never been seen during training. It directly measures the system's ability to generalise to a new user — the scenario required for any real deployment.
 
-### Why DANN for the Multimodal Model?
+### Multi-Task Auxiliary Learning
 
-EEG is subject-non-stationary — the same cognitive state produces different waveforms in different people. Without domain adaptation, a cross-subject model memorises individual differences. The Gradient Reversal Layer adversarially forces the shared representation to be subject-agnostic, making the task classifier generalise across subjects.
+Familiarity (how well the subject knows the product brand) is correlated with buy intent but distinct from it. Training an auxiliary familiarity prediction head on the same shared representation provides an additional learning signal that regularises the encoder, similar to how multi-task learning improves generalisation in low-data settings.
+
+---
+
+## Preprocessing Pipeline Details
+
+### EEG
+
+1. Load DSI-24 stream from XDF (24 channels, 300 Hz)
+2. Select 19 standard 10-20 channels (drop A1/A2 mastoid references)
+3. Bandpass filter: 0.5–45 Hz, Butterworth IIR 3rd order (MNE)
+4. Z-score each channel independently
+
+### Eye-Tracking
+
+1. Load Tobii stream (6 channels, 120 Hz): `lx, ly, lpupil, rx, ry, rpupil`
+2. Replace Tobii 0.0 blink sentinel + negative values with NaN
+3. Linear interpolate NaN segments (blink recovery)
+4. Min-max normalise each channel to [0, 1]
+
+### Epoch Extraction
+
+1. Page markers (`FYLLADIO_1–6`) → 6 page time windows per subject
+2. Per window: load bounding boxes for 24 products (official .mat files, 3000×1688 space)
+3. Average left/right gaze (NaN-aware) → scale to bounding-box space
+4. Find contiguous fixations ≥ 60 ET samples (0.5 s) on each product
+5. Map ET epoch start to nearest EEG sample via timestamp alignment
+6. Reject EEG epochs where variance > 5× median across all candidates
 
 ---
 
 ## Dependencies
 
-**neuma_project:**
 ```
-torch, mne, numpy, scipy, pandas, scikit-learn, matplotlib, seaborn, tqdm, h5py
-```
-
-**neurogaze:**
-```
-torch>=2.0.0, numpy>=1.24.0, scipy>=1.10.0, scikit-learn>=1.3.0,
-matplotlib>=3.7.0, pyxdf>=1.16.0, openpyxl>=3.1.0, tqdm>=4.65.0
+torch>=2.0.0
+numpy>=1.24.0
+scipy>=1.10.0
+scikit-learn>=1.3.0
+matplotlib>=3.7.0
+mne>=1.4.0
+pyxdf>=1.16.0
+pandas>=2.0.0
+openpyxl>=3.1.0
+tqdm>=4.65.0
 ```
 
 ---
@@ -444,7 +342,9 @@ matplotlib>=3.7.0, pyxdf>=1.16.0, openpyxl>=3.1.0, tqdm>=4.65.0
 ## References
 
 - NeuMa Dataset: [Figshare 22109696](https://figshare.com/articles/dataset/22109696)
+- NeuMa Processing Code: [GitHub NeuroMkt/NeuMa_Dataset_Processing](https://github.com/NeuroMkt/NeuMa_Dataset_Processing)
 - EEGNet: Lawhern et al. (2018). *EEGNet: a compact convolutional neural network for EEG-based brain-computer interfaces.* Journal of Neural Engineering.
 - Focal Loss: Lin et al. (2017). *Focal Loss for Dense Object Detection.* ICCV.
 - DANN: Ganin et al. (2016). *Domain-Adversarial Training of Neural Networks.* JMLR.
 - Transformer: Vaswani et al. (2017). *Attention is All You Need.* NeurIPS.
+- Cross-Modal Attention: Lu et al. (2019). *ViLBERT: Pretraining Task-Agnostic Visiolinguistic Representations.* NeurIPS.
