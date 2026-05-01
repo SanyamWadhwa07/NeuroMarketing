@@ -38,11 +38,22 @@ def evaluate_subject(
     model.eval()
 
     all_probs, all_labels = [], []
+    N_TTA = 8
 
     for eeg, et, prof, lbl, fam, subj in test_loader:
-        out   = model(eeg.to(device), et.to(device), prof.to(device), lam=0.0)
-        probs = torch.softmax(out['buy_logits'], dim=1)[:, 1].cpu().numpy()
-        all_probs.extend(probs)
+        eeg_b  = eeg.to(device)
+        et_b   = et.to(device)
+        prof_b = prof.to(device)
+
+        batch_probs = []
+        for _ in range(N_TTA):
+            eeg_aug = eeg_b + torch.randn_like(eeg_b) * 0.015
+            et_aug  = (et_b + torch.randn_like(et_b) * 0.01).clamp(0.0, 1.0)
+            out   = model(eeg_aug, et_aug, prof_b, lam=0.0)
+            probs = torch.softmax(out['buy_logits'], dim=1)[:, 1].cpu().numpy()
+            batch_probs.append(probs)
+
+        all_probs.extend(np.mean(batch_probs, axis=0))
         all_labels.extend(lbl.numpy())
 
     y_true = np.array(all_labels)
@@ -59,13 +70,7 @@ def evaluate_subject(
     auc = roc_auc_score(y_true, y_prob)
 
     if threshold is None:
-        # Fallback: derive from test set PR-curve, but floor at 0.35
-        prec_c, rec_c, thresh_c = precision_recall_curve(y_true, y_prob)
-        f1s      = np.where((prec_c + rec_c) > 0,
-                            2 * prec_c * rec_c / (prec_c + rec_c + 1e-8), 0)
-        best_idx  = int(f1s.argmax())
-        threshold = float(thresh_c[best_idx]) if best_idx < len(thresh_c) else 0.5
-        threshold = max(threshold, 0.35)
+        threshold = 0.5
 
     y_pred = (y_prob >= threshold).astype(int)
 

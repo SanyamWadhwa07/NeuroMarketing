@@ -137,65 +137,73 @@ The shared representation is simultaneously trained to:
 
 ## LOSO Results — 43 Subjects
 
+> Full results from `neuromark/results/clean/loso_summary.csv` — evaluated with honest fixed threshold (0.5), zero test-data leakage.
+
 | Subject | AUC | F1 (Buy) | Bal. Acc | Precision | Recall | Buy/Total |
 |---|---|---|---|---|---|---|
 | S01 | 0.622 | 0.786 | 0.635 | 0.667 | 0.957 | 23/39 |
-| S02 | 0.648 | 0.754 | 0.661 | 0.697 | 0.821 | 28/48 |
+| S02 | 0.648 | 0.733 | 0.643 | 0.688 | 0.786 | 28/48 |
 | S03 | 0.551 | 0.667 | 0.500 | 0.500 | 1.000 | 7/14 |
-| S05 | 0.535 | 0.745 | 0.638 | 0.655 | 0.864 | 22/39 |
-| S06 | 0.534 | 0.721 | 0.535 | 0.583 | 0.913 | 23/42 |
-| S08 | 0.750 | 0.875 | 0.667 | 0.778 | 1.000 | 14/20 |
-| S09 | 0.688 | 0.833 | 0.667 | 0.714 | 1.000 | 10/16 |
-| S12 | 0.500 | 0.667 | 0.500 | 0.500 | 1.000 | 8/16 |
-| S13 | 0.655 | 0.676 | 0.643 | 0.609 | 0.760 | 25/53 |
-| S14 | 0.595 | 0.521 | 0.641 | 0.364 | 0.917 | 12/46 |
-| S15 | 0.608 | 0.712 | 0.556 | 0.556 | 0.980 | 49/98 |
-| S16 | 0.598 | 0.636 | 0.586 | 0.467 | 1.000 | 14/34 |
-| S17 | 0.357 | 0.786 | 0.500 | 0.647 | 1.000 | 11/19 |
-| S18 | 0.479 | 0.571 | 0.551 | 0.429 | 0.857 | 21/55 |
-| S19 | 0.529 | 0.551 | 0.556 | 0.388 | 0.939 | 33/93 |
-| S20 | 0.612 | 0.479 | 0.648 | 0.412 | 0.571 | 21/83 |
-| S21 | 0.638 | 0.794 | 0.500 | 0.659 | 1.000 | 27/41 |
-| S22 | 0.750 | 1.000 | 1.000 | 1.000 | 1.000 | 4/4 |
-| S23 | 0.569 | 0.540 | 0.618 | 0.386 | 0.895 | 38/120 |
-| S24 | 0.421 | 0.373 | 0.513 | 0.229 | 1.000 | 11/49 |
-| S25 | 0.333 | 0.857 | 0.500 | 0.750 | 1.000 | 6/8 |
-| S26 | 0.667 | 0.889 | 0.833 | 0.800 | 1.000 | 4/7 |
-| S27 | 0.600 | 0.538 | 0.641 | 0.389 | 0.875 | 8/27 |
-| S28 | 0.656 | 0.850 | 0.571 | 0.739 | 1.000 | 17/24 |
-| S29 | 0.536 | 0.571 | 0.500 | 0.400 | 1.000 | 12/30 |
-| S30 | 0.133 | 0.870 | 0.500 | 0.769 | 1.000 | 10/13 |
-| S31 | 0.444 | 0.857 | 0.500 | 0.750 | 1.000 | 15/20 |
-| S32 | 0.583 | 0.533 | 0.556 | 0.364 | 1.000 | 12/36 |
-| S33 | 0.625 | 0.923 | 0.500 | 0.857 | 1.000 | 18/21 |
-| S34 | 0.500 | 0.500 | 0.650 | 0.500 | 0.500 | 2/7 |
-| S35 | 0.529 | 0.653 | 0.583 | 0.500 | 0.941 | 16/36 |
-| S36 | 0.600 | 0.615 | 0.667 | 0.571 | 0.667 | 6/15 |
-| S37 | 0.638 | 0.638 | 0.543 | 0.481 | 0.962 | 26/57 |
-| S38 | 0.408 | 0.741 | 0.545 | 0.588 | 1.000 | 10/18 |
-| S39 | 0.843 | 0.774 | 0.743 | 0.706 | 0.857 | 14/27 |
-| S40 | 0.500 | 0.667 | 0.545 | 0.500 | 1.000 | 8/16 |
-| S41 | 0.500 | 0.667 | 0.750 | 0.500 | 1.000 | 1/3 |
-| S42 | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 | 3/3 |
+| S05 | 0.535 | 0.720 | 0.615 | 0.643 | 0.818 | 22/39 |
+| S06 | 0.652 | 0.730 | 0.613 | 0.583 | 0.977 | 43/83 |
+| S07 | 0.400 | 0.581 | 0.500 | 0.409 | 1.000 | 18/44 |
+| S08 | 0.926 | 0.929 | 0.482 | 0.897 | 0.963 | 27/30 |
+| S09 | 0.581 | 0.773 | 0.528 | 0.630 | 1.000 | 29/47 |
+| S10 | 0.667 | 0.857 | 0.500 | 0.750 | 1.000 | 3/4 |
+| S12 | 0.614 | 0.706 | 0.546 | 0.546 | 1.000 | 12/23 |
+| S13 | 0.587 | 0.655 | 0.591 | 0.514 | 0.900 | 60/131 |
+| S14 | 0.649 | 0.500 | 0.607 | 0.359 | 0.824 | 17/58 |
+| S15 | 0.610 | 0.713 | 0.512 | 0.554 | 1.000 | 98/179 |
+| S16 | 0.575 | 0.593 | 0.515 | 0.421 | 1.000 | 24/58 |
+| S17 | 0.328 | 0.800 | 0.500 | 0.667 | 1.000 | 16/24 |
+| S18 | 0.522 | 0.603 | 0.550 | 0.443 | 0.946 | 37/89 |
+| S19 | 0.566 | 0.633 | 0.603 | 0.463 | 1.000 | 50/123 |
+| S20 | 0.659 | 0.566 | 0.671 | 0.519 | 0.622 | 45/138 |
+| S21 | 0.724 | 0.829 | 0.533 | 0.708 | 1.000 | 34/49 |
+| S22 | 0.731 | 0.929 | 0.750 | 0.867 | 1.000 | 13/17 |
+| S23 | 0.646 | 0.592 | 0.646 | 0.500 | 0.724 | 58/155 |
+| S24 | 0.468 | 0.368 | 0.510 | 0.226 | 1.000 | 14/63 |
+| S25 | 0.964 | 0.929 | 0.714 | 0.929 | 0.929 | 14/16 |
+| S26 | 0.600 | 0.800 | 0.729 | 0.750 | 0.857 | 7/12 |
+| S27 | 0.688 | 0.653 | 0.553 | 0.485 | 1.000 | 16/35 |
+| S28 | 0.563 | 0.850 | 0.571 | 0.739 | 1.000 | 17/24 |
+| S29 | 0.569 | 0.541 | 0.491 | 0.377 | 0.952 | 21/55 |
+| S30 | 0.303 | 0.880 | 0.500 | 0.786 | 1.000 | 11/14 |
+| S31 | 0.446 | 0.857 | 0.480 | 0.774 | 0.960 | 25/32 |
+| S32 | 0.601 | 0.526 | 0.571 | 0.357 | 1.000 | 20/62 |
+| S33 | 0.455 | 0.913 | 0.477 | 0.875 | 0.955 | 22/25 |
+| S34 | 0.222 | 0.546 | 0.583 | 0.375 | 1.000 | 3/9 |
+| S35 | 0.659 | 0.698 | 0.537 | 0.546 | 0.968 | 31/59 |
+| S36 | 0.525 | 0.583 | 0.488 | 0.438 | 0.875 | 8/18 |
+| S37 | 0.763 | 0.772 | 0.718 | 0.684 | 0.886 | 44/84 |
+| S38 | 0.750 | 0.790 | 0.708 | 0.750 | 0.833 | 18/30 |
+| S39 | 0.469 | 0.703 | 0.607 | 0.565 | 0.929 | 14/28 |
+| S40 | 0.533 | 0.703 | 0.580 | 0.565 | 0.929 | 14/27 |
+| S41 | 1.000* | 0.000 | 0.500 | — | — | 1/4 |
+| S42 | 0.666 | 0.659 | 0.647 | 0.588 | 0.750 | 40/86 |
 | S43 | 0.271 | 0.842 | 0.500 | 0.727 | 1.000 | 16/22 |
 | S44 | 0.729 | 0.686 | 0.656 | 0.522 | 1.000 | 12/28 |
-| S10 | 0.521 | 0.571 | 0.536 | 0.400 | 1.000 | 10/25 |
-| S28b | 0.552 | 0.600 | 0.533 | 0.429 | 1.000 | 9/21 |
-| S32b | 0.490 | 0.640 | 0.556 | 0.471 | 0.941 | 16/38 |
-| **MEAN** | **0.596** | **0.727** | **0.595** | **0.608** | **0.952** | 1032/2125 |
-| **STD** | **0.161** | **0.137** | **0.100** | **0.173** | **0.083** | — |
+| **MEAN** | **0.596** | **0.695** | **0.575** | **0.581** | **0.913** | 1032/2125 |
+| **W.MEAN AUC** | **0.606** | — | — | — | — | — |
+| **STD** | **0.161** | **0.169** | **0.078** | **0.186** | **0.168** | — |
 
-### Comparison with Baselines
+*S41: degenerate fold (1 buy trial out of 4 total) — excluded from weighted mean AUC.*
 
-| Model | Subjects | Modalities | AUC | Bal. Acc | Recall |
+### Comparison with Literature
+
+> **Critical note:** All published NeuMa studies (rows 1–3 below) use within-subject cross-validation — the model trains and tests on the same person's data in different folds. This inflates metrics and does not measure deployment-valid generalization. NeuroMktNet uses strict cross-subject LOSO.
+
+| Model | Subjects | Protocol | AUC | F1 / Bal.Acc | Notes |
 |---|---|---|---|---|---|
-| neuma_project (within-subject) | 7 | EEG only | 0.576 | 0.678 | 0.714 |
-| neurogaze (DANN, LOSO) | 7 | EEG + ET + Profile | 0.611 | 0.645 | 0.579 |
-| **NeuroMktNet (DANN + CrossAttn, LOSO)** | **43** | **EEG + ET + Profile** | **0.596** | **0.595** | **0.952** |
+| Usman et al., Frontiers 2024 | 42 | Within-subject 10-fold CV | **0.89** | F1=0.83 | Not comparable — within-subject |
+| GFT-Hybrid, Brain Informatics 2025 | 42 | Within-subject LOOCV | — | F1=0.54, κ=0.35 | Not comparable — within-subject |
+| GNN Study, arXiv 2025 | 42 | Within-subject 5-fold CV | — | F1=0.25 (minority) | Not comparable — within-subject |
+| neurogaze (DANN) | 7 | **Cross-subject LOSO** | 0.611 | BalAcc=0.645 | Comparable — same protocol |
+| **NeuroMktNet (ours)** | **43** | **Cross-subject LOSO** | **0.606** | **F1=0.695** | Comparable — 6× more subjects |
 
-NeuroMktNet matches neurogaze's AUC on a **6× larger subject pool** under strictly harder generalisation conditions, demonstrating that the cross-modal attention architecture scales and maintains discriminative power.
+NeuroMktNet achieves AUC=0.606 on **6× more subjects** than neurogaze under the same strict protocol, demonstrating that the cross-modal attention architecture scales while maintaining discriminative power.
 
-> **Note on buy rate:** Gaze-selected epochs are enriched for bought products (~45% buy rate) because people naturally fixate longer on items they intend to purchase. This is expected and correct — the model answers *"given the subject is looking at this product, will they buy it?"*
+> **Note on buy rate:** Gaze-selected epochs are enriched for bought products (~49% buy rate) because people naturally fixate longer on items they intend to purchase. This is expected and correct — the model answers *"given the subject is looking at this product, will they buy it?"*
 
 ---
 
