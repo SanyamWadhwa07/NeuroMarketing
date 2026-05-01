@@ -1,0 +1,157 @@
+============================================================
+  NeuroMktNet — Work Division (4 Members)
+============================================================
+
+PROJECT: Buy-Intent Prediction from EEG & Eye-Tracking
+         (NeuroMktNet with Bidirectional Cross-Modal Attention + DANN)
+
+------------------------------------------------------------
+MEMBER 1 — Data & Preprocessing Lead
+------------------------------------------------------------
+Primary Responsibilities:
+  • Understanding and sourcing the NeuMa dataset (XDF + XLSX files)
+  • Implementing pipeline/load_xdf.py  — extracting all 5 LSL streams from XDF
+  • Implementing pipeline/preprocess_eeg.py  — bandpass filter (0.5–45 Hz) + z-score
+  • Implementing pipeline/preprocess_et.py   — blink detection, NaN interpolation, min-max norm
+  • Implementing pipeline/parse_xlsx.py      — buy labels + consumer profile features
+  • Implementing pipeline/epoch_builder.py   — gaze-product intersection, fixation extraction,
+                                               EEG-ET timestamp alignment, artifact rejection
+  • Implementing pipeline/build_dataset.py   — orchestrator: raw XDF → SXX.npz
+  • Running preprocess.py for all 43 subjects and verifying output .npz integrity
+  • Writing Section 3 (Preprocessing) of project report
+  • Being the go-to person for all dataset and preprocessing viva questions
+
+Key Files Owned:
+  neuromark/pipeline/*.py
+  neuromark/preprocess.py
+  neuromark/data/processed/S*.npz
+
+Viva Topics to Master:
+  - How XDF/LSL multistream synchronization works
+  - Why channels A1/A2 are dropped
+  - Butterworth bandpass filter — what is it, why 0.5–45 Hz
+  - What is a blink in ET and why Tobii outputs 0.0
+  - How gaze-to-bounding-box intersection works
+  - Why epochs are rejected at 5× median variance
+  - Why gaze-selected epochs have ~50% buy rate
+
+------------------------------------------------------------
+MEMBER 2 — Model Architecture & Training Lead
+------------------------------------------------------------
+Primary Responsibilities:
+  • Implementing models/eeg_encoder.py    — CNN + Depthwise + Transformer + CLS token
+  • Implementing models/et_encoder.py     — Conv1d + Transformer for eye-tracking
+  • Implementing models/cross_modal_attn.py  — NOVEL bidirectional cross-attention module
+  • Implementing models/profile_mlp.py    — consumer profile MLP
+  • Implementing models/grl.py            — Gradient Reversal Layer
+  • Implementing models/buy_intent_net.py — full NeuroMktNet model assembly
+  • Implementing training/losses.py       — FocalLoss, TotalLoss, class weights
+  • Implementing training/dataset.py      — NeuroMktDataset, LOSO data loaders, oversampling
+  • Implementing training/trainer.py      — LOSO training loop, lambda warmup, early stopping
+  • Running train.py for all 43 folds and monitoring convergence
+  • Writing Section 3.1 (Model Architecture) of project report
+  • Being the go-to person for all architecture and training viva questions
+
+Key Files Owned:
+  neuromark/models/*.py
+  neuromark/training/*.py
+  neuromark/train.py
+  neuromark/checkpoints/best_S*.pt
+
+Viva Topics to Master:
+  - Every layer in the EEG encoder and why it's there
+  - Cross-modal attention forward pass step-by-step
+  - What GRL does mathematically (forward = identity, backward = -λ × gradient)
+  - Why Pre-LN Transformer is more stable than Post-LN
+  - Why CLS token (vs. average pooling)
+  - Focal Loss formula and why γ=2.0
+  - Lambda warmup — why 15 epochs, what happens without it
+  - Why Adam optimizer over SGD
+
+------------------------------------------------------------
+MEMBER 3 — Evaluation & Results Lead
+------------------------------------------------------------
+Primary Responsibilities:
+  • Implementing evaluation/metrics.py    — per-fold AUC, F1, BalAcc, Precision, Recall,
+                                           confusion matrix, CSV writing, AUC bar chart
+  • Implementing evaluation/plot_results.py — comprehensive post-hoc plot suite
+                                              (AUC sorted, metrics overview, radar, PR scatter,
+                                               epoch counts)
+  • Implementing evaluation/visualize.py — attention maps, t-SNE/UMAP embeddings
+  • Running evaluate.py and validating all 43-fold results
+  • Debugging and fixing the W_MEAN_AUC CSV bug in plot_results.py
+  • Generating all result plots (auc_sorted.png, metrics_overview.png,
+    radar_comparison.png, precision_recall_scatter.png, epoch_counts.png, cm_S*.png)
+  • Conducting baseline comparison analysis
+  • Writing Section 4 (Results and Analysis) of project report
+  • Being the go-to person for all results and evaluation viva questions
+
+Key Files Owned:
+  neuromark/evaluation/*.py
+  neuromark/evaluate.py
+  neuromark/results/*.csv
+  neuromark/results/*.png
+
+Viva Topics to Master:
+  - What AUC-ROC measures and why it's threshold-free
+  - Why LOSO is harder than k-fold cross-validation
+  - How PR-curve threshold selection works (and why floor=0.35)
+  - Why balanced accuracy is used instead of accuracy
+  - How to interpret the confusion matrix
+  - Why high recall (0.952) is commercially desirable
+  - Why S30 has AUC=0.133 (below chance) — and what that means
+  - Weighted mean AUC and why it differs from simple mean
+
+------------------------------------------------------------
+MEMBER 4 — Literature Review, Documentation & Integration Lead
+------------------------------------------------------------
+Primary Responsibilities:
+  • Conducting the literature review (10 IEEE-style papers, Sections 2 of report)
+  • Writing the full project report (title page, introduction, conclusion, references)
+  • Writing the comprehensive viva.md guide
+  • Maintaining and updating README.md
+  • Creating and maintaining config.py — single source of truth for hyperparameters
+  • Preparing the final DOCX report using generate_report.py
+  • Writing divide.txt (this file)
+  • Coordinating integration between all members' components
+  • Running end-to-end smoke tests: preprocess → train → evaluate → plot
+  • Writing Section 1 (Introduction), Section 2 (Literature), Section 5 (Conclusion) of report
+  • Being the go-to person for all literature, motivation, and context viva questions
+
+Key Files Owned:
+  neuromark/config.py
+  README.md
+  viva.md
+  divide.txt
+  generate_report.py
+  NeuroMktNet_Project_Report.docx
+
+Viva Topics to Master:
+  - What is neuromarketing and why does it matter
+  - What is the NeuMa dataset and what makes it public/valid
+  - What prior work exists (EEGNet, DANN, Focal Loss, ViLBERT) and what NeuroMktNet adds
+  - Why EEG + eye-tracking is better than either alone
+  - What is the novelty claim (bidirectional cross-modal attention at LOSO-43 scale)
+  - Ethical issues: consent, privacy, manipulation, cultural bias
+  - Limitations of the project and future directions
+
+------------------------------------------------------------
+SHARED RESPONSIBILITIES (All Members)
+------------------------------------------------------------
+  • Understanding the full end-to-end pipeline
+  • Preparing for cross-examination on each other's components
+  • Reviewing the viva.md guide before the viva
+  • Verifying results reproduce on a clean environment
+
+============================================================
+SUMMARY TABLE
+============================================================
+
+  Member  | Domain                        | Key Deliverable
+  --------|-------------------------------|-----------------------------------
+  1       | Data & Preprocessing          | pipeline/*.py, processed .npz files
+  2       | Model Architecture & Training | models/*.py, training/*.py, checkpoints
+  3       | Evaluation & Results          | evaluation/*.py, results CSV + plots
+  4       | Literature & Documentation    | report .docx, viva.md, README.md
+
+============================================================

@@ -25,9 +25,10 @@ from config import CONFIG
 
 def load_results(csv_path: str) -> pd.DataFrame:
     df = pd.read_csv(csv_path)
-    df = df[~df['subject'].isin(['MEAN', 'STD'])]
-    df['n_buy']   = pd.to_numeric(df['n_buy'],   errors='coerce')
-    df['n_total'] = pd.to_numeric(df['n_total'], errors='coerce')
+    df = df[~df['subject'].str.match(r'^(MEAN|STD|W_MEAN)', na=False)].copy()
+    for col in ['auc', 'f1_buy', 'bal_acc', 'precision', 'recall', 'n_buy', 'n_total']:
+        if col in df.columns:
+            df[col] = pd.to_numeric(df[col], errors='coerce')
     df['buy_rate'] = df['n_buy'] / df['n_total']
     return df
 

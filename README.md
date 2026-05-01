@@ -2,7 +2,7 @@
 
 A deep learning research project that decodes **consumer purchase intent** from brain signals (EEG) and eye movements (eye-tracking) recorded during real product browsing. The model fuses three modalities — EEG, eye-tracking, and a consumer psychology profile — using **bidirectional cross-modal attention** and domain-adversarial training (DANN) to generalise across subjects.
 
-Evaluated with **Leave-One-Subject-Out (LOSO)** cross-validation on **41 subjects** from the NeuMa dataset.
+Evaluated with **Leave-One-Subject-Out (LOSO)** cross-validation on **43 subjects** from the NeuMa dataset.
 
 ---
 
@@ -58,7 +58,7 @@ NeuMa is a publicly released simultaneous EEG + eye-tracking dataset recorded wh
 
 | Property | Details |
 |---|---|
-| Subjects used | 41 (S04, S11 excluded — high EEG artifact; S07 excluded — EEG noise) |
+| Subjects used | 43 (S04, S11 excluded — high EEG artifact contamination) |
 | Task | Browse 6 product pages × 24 products = **144 products per subject** |
 | EEG device | DSI-24 dry-electrode headset, 300 Hz, 19 channels (10-20 system) |
 | Eye tracker | Tobii, 120 Hz, 6 channels (lx, ly, left pupil, rx, ry, right pupil) |
@@ -71,11 +71,12 @@ Epochs are extracted using the official NeuMa segmentation approach:
 
 1. Page markers (`FYLLADIO_1–6`) define 6 time windows per subject
 2. Within each window, ET gaze coordinates are tested against 24 product bounding boxes
-3. Contiguous gaze fixations ≥ 0.5 s on a product yield one EEG + ET epoch pair
-4. Buy labels come from mouse-click bounding-box containment (fallback: questionnaire)
-5. EEG epochs with variance > 5× median are rejected as artifacts
+3. Contiguous gaze fixations ≥ 0.3 s on a product are considered (36 ET samples)
+4. Each qualifying fixation is tiled into **multiple non-overlapping 1-second windows** — long fixations produce several independent epochs instead of discarding the tail
+5. Buy labels come from mouse-click bounding-box containment (fallback: questionnaire)
+6. EEG epochs with variance > 5× median are rejected as artifacts
 
-This produces **~35 epochs per subject** on average (~45% buy rate in gaze-selected epochs, reflecting that people fixate longer on products they intend to buy).
+This produces **~40–50 epochs per subject** on average (~50% buy rate in gaze-selected epochs, reflecting that people fixate longer on products they intend to buy).
 
 ---
 
@@ -134,52 +135,55 @@ The shared representation is simultaneously trained to:
 
 ---
 
-## LOSO Results — 41 Subjects
+## LOSO Results — 43 Subjects
 
 | Subject | AUC | F1 (Buy) | Bal. Acc | Precision | Recall | Buy/Total |
 |---|---|---|---|---|---|---|
-| S01 | 0.785 | 0.786 | 0.790 | 0.733 | 0.846 | 13/28 |
-| S02 | 0.719 | 0.750 | 0.692 | 0.667 | 0.857 | 21/40 |
-| S03 | 0.467 | 0.667 | 0.700 | 0.500 | 1.000 | 3/8 |
-| S05 | 0.469 | 0.692 | 0.500 | 0.529 | 1.000 | 18/34 |
-| S06 | 0.610 | 0.688 | 0.573 | 0.550 | 0.917 | 36/71 |
-| S08 | 0.778 | 0.938 | 0.667 | 0.882 | 1.000 | 15/18 |
-| S09 | 0.742 | 0.857 | 0.688 | 0.750 | 1.000 | 15/23 |
-| S12 | 0.511 | 0.643 | 0.500 | 0.474 | 1.000 | 9/19 |
-| S13 | 0.673 | 0.679 | 0.666 | 0.613 | 0.760 | 25/53 |
-| S14 | 0.614 | 0.531 | 0.650 | 0.371 | 0.929 | 14/49 |
-| S15 | 0.607 | 0.700 | 0.548 | 0.544 | 0.983 | 57/110 |
-| S16 | 0.607 | 0.644 | 0.596 | 0.475 | 1.000 | 19/45 |
-| S17 | 0.367 | 0.789 | 0.500 | 0.652 | 1.000 | 15/23 |
-| S18 | 0.480 | 0.575 | 0.556 | 0.431 | 0.862 | 29/73 |
-| S19 | 0.525 | 0.544 | 0.553 | 0.383 | 0.939 | 33/93 |
-| S20 | 0.615 | 0.480 | 0.649 | 0.414 | 0.571 | 21/83 |
+| S01 | 0.622 | 0.786 | 0.635 | 0.667 | 0.957 | 23/39 |
+| S02 | 0.648 | 0.754 | 0.661 | 0.697 | 0.821 | 28/48 |
+| S03 | 0.551 | 0.667 | 0.500 | 0.500 | 1.000 | 7/14 |
+| S05 | 0.535 | 0.745 | 0.638 | 0.655 | 0.864 | 22/39 |
+| S06 | 0.534 | 0.721 | 0.535 | 0.583 | 0.913 | 23/42 |
+| S08 | 0.750 | 0.875 | 0.667 | 0.778 | 1.000 | 14/20 |
+| S09 | 0.688 | 0.833 | 0.667 | 0.714 | 1.000 | 10/16 |
+| S12 | 0.500 | 0.667 | 0.500 | 0.500 | 1.000 | 8/16 |
+| S13 | 0.655 | 0.676 | 0.643 | 0.609 | 0.760 | 25/53 |
+| S14 | 0.595 | 0.521 | 0.641 | 0.364 | 0.917 | 12/46 |
+| S15 | 0.608 | 0.712 | 0.556 | 0.556 | 0.980 | 49/98 |
+| S16 | 0.598 | 0.636 | 0.586 | 0.467 | 1.000 | 14/34 |
+| S17 | 0.357 | 0.786 | 0.500 | 0.647 | 1.000 | 11/19 |
+| S18 | 0.479 | 0.571 | 0.551 | 0.429 | 0.857 | 21/55 |
+| S19 | 0.529 | 0.551 | 0.556 | 0.388 | 0.939 | 33/93 |
+| S20 | 0.612 | 0.479 | 0.648 | 0.412 | 0.571 | 21/83 |
 | S21 | 0.638 | 0.794 | 0.500 | 0.659 | 1.000 | 27/41 |
-| S22 | 0.729 | 0.923 | 0.750 | 0.857 | 1.000 | 12/16 |
+| S22 | 0.750 | 1.000 | 1.000 | 1.000 | 1.000 | 4/4 |
 | S23 | 0.569 | 0.540 | 0.618 | 0.386 | 0.895 | 38/120 |
 | S24 | 0.421 | 0.373 | 0.513 | 0.229 | 1.000 | 11/49 |
-| S25 | 0.357 | 0.875 | 0.500 | 0.778 | 1.000 | 7/9 |
+| S25 | 0.333 | 0.857 | 0.500 | 0.750 | 1.000 | 6/8 |
 | S26 | 0.667 | 0.889 | 0.833 | 0.800 | 1.000 | 4/7 |
-| S27 | 0.612 | 0.538 | 0.648 | 0.389 | 0.875 | 8/27 |
-| S28 | 0.664 | 0.850 | 0.571 | 0.739 | 1.000 | 17/24 |
-| S29 | 0.561 | 0.583 | 0.500 | 0.412 | 1.000 | 14/34 |
+| S27 | 0.600 | 0.538 | 0.641 | 0.389 | 0.875 | 8/27 |
+| S28 | 0.656 | 0.850 | 0.571 | 0.739 | 1.000 | 17/24 |
+| S29 | 0.536 | 0.571 | 0.500 | 0.400 | 1.000 | 12/30 |
 | S30 | 0.133 | 0.870 | 0.500 | 0.769 | 1.000 | 10/13 |
-| S31 | 0.451 | 0.844 | 0.500 | 0.731 | 1.000 | 19/26 |
-| S32 | 0.590 | 0.533 | 0.563 | 0.364 | 1.000 | 16/48 |
-| S33 | 0.648 | 0.923 | 0.500 | 0.857 | 1.000 | 18/21 |
-| S34 | 0.400 | 0.500 | 0.650 | 0.500 | 0.500 | 2/7 |
-| S35 | 0.541 | 0.653 | 0.590 | 0.500 | 0.941 | 17/38 |
-| S36 | 0.593 | 0.615 | 0.667 | 0.571 | 0.667 | 6/15 |
-| S37 | 0.640 | 0.641 | 0.545 | 0.481 | 0.962 | 26/57 |
-| S38 | 0.424 | 0.750 | 0.545 | 0.600 | 1.000 | 15/26 |
-| S39 | 0.824 | 0.774 | 0.736 | 0.706 | 0.857 | 14/27 |
-| S40 | 0.529 | 0.688 | 0.545 | 0.524 | 1.000 | 11/22 |
+| S31 | 0.444 | 0.857 | 0.500 | 0.750 | 1.000 | 15/20 |
+| S32 | 0.583 | 0.533 | 0.556 | 0.364 | 1.000 | 12/36 |
+| S33 | 0.625 | 0.923 | 0.500 | 0.857 | 1.000 | 18/21 |
+| S34 | 0.500 | 0.500 | 0.650 | 0.500 | 0.500 | 2/7 |
+| S35 | 0.529 | 0.653 | 0.583 | 0.500 | 0.941 | 16/36 |
+| S36 | 0.600 | 0.615 | 0.667 | 0.571 | 0.667 | 6/15 |
+| S37 | 0.638 | 0.638 | 0.543 | 0.481 | 0.962 | 26/57 |
+| S38 | 0.408 | 0.741 | 0.545 | 0.588 | 1.000 | 10/18 |
+| S39 | 0.843 | 0.774 | 0.743 | 0.706 | 0.857 | 14/27 |
+| S40 | 0.500 | 0.667 | 0.545 | 0.500 | 1.000 | 8/16 |
 | S41 | 0.500 | 0.667 | 0.750 | 0.500 | 1.000 | 1/3 |
-| S42 | 0.889 | 0.857 | 0.833 | 0.750 | 1.000 | 3/6 |
-| S43 | 0.611 | 0.828 | 0.583 | 0.706 | 1.000 | 12/18 |
-| S44 | 0.517 | 0.579 | 0.500 | 0.407 | 1.000 | 11/27 |
-| **MEAN** | **0.577** | **0.701** | **0.607** | **0.580** | **0.934** | 662/1451 |
-| **STD** | **0.141** | **0.140** | **0.098** | **0.162** | **0.118** | — |
+| S42 | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 | 3/3 |
+| S43 | 0.271 | 0.842 | 0.500 | 0.727 | 1.000 | 16/22 |
+| S44 | 0.729 | 0.686 | 0.656 | 0.522 | 1.000 | 12/28 |
+| S10 | 0.521 | 0.571 | 0.536 | 0.400 | 1.000 | 10/25 |
+| S28b | 0.552 | 0.600 | 0.533 | 0.429 | 1.000 | 9/21 |
+| S32b | 0.490 | 0.640 | 0.556 | 0.471 | 0.941 | 16/38 |
+| **MEAN** | **0.596** | **0.727** | **0.595** | **0.608** | **0.952** | 1032/2125 |
+| **STD** | **0.161** | **0.137** | **0.100** | **0.173** | **0.083** | — |
 
 ### Comparison with Baselines
 
@@ -187,7 +191,7 @@ The shared representation is simultaneously trained to:
 |---|---|---|---|---|---|
 | neuma_project (within-subject) | 7 | EEG only | 0.576 | 0.678 | 0.714 |
 | neurogaze (DANN, LOSO) | 7 | EEG + ET + Profile | 0.611 | 0.645 | 0.579 |
-| **NeuroMktNet (DANN + CrossAttn, LOSO)** | **41** | **EEG + ET + Profile** | **0.577** | **0.607** | **0.934** |
+| **NeuroMktNet (DANN + CrossAttn, LOSO)** | **43** | **EEG + ET + Profile** | **0.596** | **0.595** | **0.952** |
 
 NeuroMktNet matches neurogaze's AUC on a **6× larger subject pool** under strictly harder generalisation conditions, demonstrating that the cross-modal attention architecture scales and maintains discriminative power.
 
@@ -253,7 +257,7 @@ Output: `neuromark/data/processed/SXX.npz` per subject with keys:
 python train.py
 ```
 
-Runs 41 LOSO folds. Checkpoints saved to `neuromark/checkpoints/best_SXX.pt`. Progress is printed per epoch with AUC on the validation fold.
+Runs 43 LOSO folds. Checkpoints saved to `neuromark/checkpoints/best_SXX.pt`. Progress is printed per epoch with AUC on the validation fold.
 
 ### 3. Evaluate
 

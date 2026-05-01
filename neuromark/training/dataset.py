@@ -125,11 +125,11 @@ def make_loso_loaders(
 
     train_loader = DataLoader(
         train_ds, batch_size=batch_size, sampler=sampler,
-        num_workers=0, pin_memory=True,
+        num_workers=0, pin_memory=False,
     )
     test_loader = DataLoader(
         test_ds, batch_size=batch_size, shuffle=False,
-        num_workers=0, pin_memory=True,
+        num_workers=0, pin_memory=False,
     )
 
     return train_loader, test_loader
