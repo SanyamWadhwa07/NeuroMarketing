@@ -13,3 +13,18 @@ build/
 *.log
 *.zip
 .ipynb_checkpoints/
+
+# Report generation scripts (local only)
+gen_report*.py
+gen_dataset_plots.py
+
+# Generated documents
+*.docx
+~$*.docx
+
+# Local notes
+viva.md
+divide.txt
+
+# Temp / scratch
+*.tmp
