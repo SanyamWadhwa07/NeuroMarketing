@@ -58,7 +58,7 @@ NeuMa is a publicly released simultaneous EEG + eye-tracking dataset recorded wh
 
 | Property | Details |
 |---|---|
-| Subjects used | 43 (S04, S11 excluded — high EEG artifact contamination) |
+| Subjects used | 42 (S04, S11 excluded — high EEG artifact contamination) |
 | Task | Browse 6 product pages × 24 products = **144 products per subject** |
 | EEG device | DSI-24 dry-electrode headset, 300 Hz, 19 channels (10-20 system) |
 | Eye tracker | Tobii, 120 Hz, 6 channels (lx, ly, left pupil, rx, ry, right pupil) |
