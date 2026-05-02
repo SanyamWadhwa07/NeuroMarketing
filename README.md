@@ -114,26 +114,8 @@ Input:  EEG (B, 19, 300)   ET (B, 6, 120)   Profile (B, 19)
                                    [familiarity logits]
 ```
 
-**Total parameters: ~220K**
+**Total parameters: ~160K**
 
-### Novel Contribution: Bidirectional Cross-Modal Attention
-
-Prior work fuses EEG + ET + profile by **naive concatenation** of embeddings. NeuroMktNet replaces this with cross-modal attention:
-
-- **EEG attends to ET context:** `h_eeg_ctx = MultiheadAttn(q=h_eeg, k=h_et, v=h_et)`
-- **ET attends to EEG context:** `h_et_ctx = MultiheadAttn(q=h_et, k=h_eeg, v=h_eeg)`
-- **Residual gating:** `h_fused = sigmoid(gate) * h_orig + (1 − gate) * h_cross`
-
-This lets each modality selectively query information from the other rather than treating them as independent parallel streams.
-
-### Multi-Task Learning
-
-The shared representation is simultaneously trained to:
-1. **Buy intent** (primary) — Focal Loss (γ=2.0) to handle class imbalance
-2. **Product familiarity** (auxiliary) — CrossEntropy, weight 0.1
-3. **Subject domain** (adversarial) — GRL forces subject-invariant features; λ warmed up 0→0.3 over 15 epochs
-
----
 
 ## LOSO Results — 43 Subjects
 
@@ -280,61 +262,6 @@ Loads all checkpoints, runs the held-out test set for each fold, prints a summar
 ```bash
 python evaluation/plot_results.py
 ```
-
----
-
-## Key Design Decisions
-
-### Bidirectional Cross-Modal Attention (Novel)
-
-Standard multimodal fusion concatenates embeddings and lets a downstream MLP figure out the interactions. Cross-modal attention allows each modality to **query specific information from the other** before fusion — EEG can retrieve the gaze fixation duration on the product it was recorded during; ET can use EEG frontal asymmetry to weight how much of its representation to carry forward. Residual gating ensures the model degrades gracefully if one modality is uninformative.
-
-### Focal Loss for Class Imbalance
-
-With ~45% buy rate in gaze-selected epochs, standard cross-entropy still biases the model toward predicting no-buy. Focal Loss `FL(p_t) = −α_t (1 − p_t)^γ log(p_t)` with γ=2.0 down-weights easy negatives, forcing the model to learn discriminative features for the harder-to-classify samples.
-
-### Domain-Adversarial Training (GRL)
-
-EEG is highly non-stationary across individuals. Without domain adaptation, a model trained on 40 subjects learns to identify the subject rather than their intent. The Gradient Reversal Layer adversarially forces the feature extractor to produce representations from which subject identity cannot be inferred, making learned features about cognitive state rather than individual anatomy.
-
-### Why LOSO?
-
-LOSO (Leave-One-Subject-Out) is the hardest and most realistic evaluation for BCI/neuromarketing: the test subject has never been seen during training. It directly measures the system's ability to generalise to a new user — the scenario required for any real deployment.
-
-### Multi-Task Auxiliary Learning
-
-Familiarity (how well the subject knows the product brand) is correlated with buy intent but distinct from it. Training an auxiliary familiarity prediction head on the same shared representation provides an additional learning signal that regularises the encoder, similar to how multi-task learning improves generalisation in low-data settings.
-
----
-
-## Preprocessing Pipeline Details
-
-### EEG
-
-1. Load DSI-24 stream from XDF (24 channels, 300 Hz)
-2. Select 19 standard 10-20 channels (drop A1/A2 mastoid references)
-3. Bandpass filter: 0.5–45 Hz, Butterworth IIR 3rd order (MNE)
-4. Z-score each channel independently
-
-### Eye-Tracking
-
-1. Load Tobii stream (6 channels, 120 Hz): `lx, ly, lpupil, rx, ry, rpupil`
-2. Replace Tobii 0.0 blink sentinel + negative values with NaN
-3. Linear interpolate NaN segments (blink recovery)
-4. Min-max normalise each channel to [0, 1]
-
-### Epoch Extraction
-
-1. Page markers (`FYLLADIO_1–6`) → 6 page time windows per subject
-2. Per window: load bounding boxes for 24 products (official .mat files, 3000×1688 space)
-3. Average left/right gaze (NaN-aware) → scale to bounding-box space
-4. Find contiguous fixations ≥ 60 ET samples (0.5 s) on each product
-5. Map ET epoch start to nearest EEG sample via timestamp alignment
-6. Reject EEG epochs where variance > 5× median across all candidates
-
----
-
-## Dependencies
 
 ```
 torch>=2.0.0
