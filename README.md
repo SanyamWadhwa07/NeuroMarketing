@@ -1,4 +1,4 @@
-# NeuroMktNet — Buy-Intent Prediction from EEG & Eye-Tracking
+# NeuroMktNet - Buy-Intent Prediction from EEG & Eye-Tracking
 
 A deep learning research project that decodes **consumer purchase intent** from brain signals (EEG) and eye movements (eye-tracking) recorded during real product browsing. The model fuses three modalities — EEG, eye-tracking, and a consumer psychology profile — using **bidirectional cross-modal attention** and domain-adversarial training (DANN) to generalise across subjects.
 
