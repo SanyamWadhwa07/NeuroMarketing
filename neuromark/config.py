@@ -29,6 +29,9 @@ CONFIG = {
     'eeg_bp_low':  0.5,
     'eeg_bp_high': 45.0,
 
+    # Top-5 frontal channels for neuromarketing (Ohme et al. 2010)
+    'eeg_channels_5': ['Fp1', 'Fp2', 'Fz', 'F3', 'F4'],
+
     # ── Eye-tracking ───────────────────────────────────────────────────────────
     'et_n_ch':    6,
     'et_n_times': 120,      # 1 second @ 120 Hz

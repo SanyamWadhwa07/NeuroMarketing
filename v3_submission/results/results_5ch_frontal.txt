@@ -1,0 +1,15 @@
+s 5 
+
+Channel mode: 5 frontal  ['Fp1', 'Fp2', 'Fz', 'F3', 'F4']  (indices [0, 1, 2, 3, 4])
+Band-feature dim: 76
+Device: cuda
+Protocol: within-subject 10-fold stratified CV (channels: 5-frontal)
+Loading 42 subjects from D:\neuromarketing\neuromark\v3\..\data\processed ...
+  [v3] Computing band features for 3002 epochs ...
+  3002 epochs  |  buy rate: 50.87%
+
+
+=================================================================
+  10-Fold CV  |  AUC: 0.6729 ± 0.0289  [0.6321–0.7261]
+             |  Acc: 0.635  Prec: 0.606  Rec: 0.712
+==================================

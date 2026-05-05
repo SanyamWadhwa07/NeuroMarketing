@@ -1,0 +1,15 @@
+(venv) PS D:\neuromarketing> C:\Python313\python.exe neuromark/v3/run.py --channels 19
+
+Channel mode: all 19 channels
+Band-feature dim: 272
+Device: cuda
+Protocol: within-subject 10-fold stratified CV (channels: 19-full)
+Loading 42 subjects from D:\neuromarketing\neuromark\v3\..\data\processed ...
+  [v3] Computing band features for 3002 epochs ...
+  3002 epochs  |  buy rate: 50.87%
+
+=================================================================
+  10-Fold CV  |  AUC: 0.7004 ± 0.0188  [0.6677–0.7283]
+             |  Acc: 0.732  Prec: 0.685  Rec: 0.808
+=================================================================
+(venv) PS D:\neuromarketing> 

@@ -240,11 +240,13 @@ def _epoch_windows(
     eeg_len:    int,
 ):
     """
-    Yield (et_win_start, eeg_start) pairs for all non-overlapping 1-second
+    Yield (et_win_start, eeg_start) pairs for all 50%-overlapping 1-second
     windows that fit inside a gaze fixation segment.
 
-    Previously only the FIRST window per segment was extracted.  This helper
-    tiles the whole segment so long fixations produce multiple independent epochs.
+    50% overlap (step = ET_EPOCH_LEN // 2 = 60 samples = 0.5 s) replicates
+    the windowing strategy of Usman et al. 2024 and roughly doubles the
+    number of epochs vs. non-overlapping tiling, increasing training data
+    from ~2 K to ~4–5 K epochs across 42 subjects.
     """
     et_seg_start = et_idx[seg[0]]
     et_seg_end   = et_idx[seg[-1]]
@@ -253,11 +255,15 @@ def _epoch_windows(
     if seg_len < _ET_EPOCH_LEN:
         return   # segment too short even for one window
 
-    n_windows = seg_len // _ET_EPOCH_LEN
+    step      = _ET_EPOCH_LEN // 2   # 60 ET samples = 0.5 s
+    n_windows = (seg_len - _ET_EPOCH_LEN) // step + 1
+
     for w in range(n_windows):
-        et_win_start = et_seg_start + w * _ET_EPOCH_LEN
-        et_t_start   = et_ts[et_win_start]
-        eeg_start    = int(np.argmin(np.abs(eeg_ts - et_t_start)))
+        et_win_start = et_seg_start + w * step
+        if et_win_start + _ET_EPOCH_LEN > et_seg_start + seg_len:
+            break
+        et_t_start = et_ts[et_win_start]
+        eeg_start  = int(np.argmin(np.abs(eeg_ts - et_t_start)))
         if eeg_start + _EEG_EPOCH_LEN > eeg_len:
             continue
         yield et_win_start, eeg_start
